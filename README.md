@@ -1,99 +1,119 @@
 # WeReadTiny
 
-一个轻量、非官方的微信读书 Windows 第三方客户端。通过紧凑、置顶、透明度可调的小窗口，方便随时打开阅读。使用 WinForms 和系统 WebView2 Runtime 构建。
+[![Build](https://github.com/zhangjk1207/WeReadTiny/actions/workflows/build.yml/badge.svg)](https://github.com/zhangjk1207/WeReadTiny/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6.svg)](#系统要求)
+[![Runtime: .NET 4.8 + WebView2](https://img.shields.io/badge/Runtime-.NET%204.8%20%2B%20WebView2-512BD4.svg)](#系统要求)
 
-> 本项目与腾讯、微信或微信读书没有隶属、授权或合作关系。微信读书名称及相关商标归其权利人所有。
+一个轻量、非官方的微信读书 Windows 第三方桌面客户端。基于 WinForms + 系统原生 WebView2 封装，提供紧凑无边框、全局置顶、透明度可调、自动隐藏工具栏与全局快捷键的小窗阅读体验，方便在工作间隙随时打开与快速隐藏。
+
+> **免责声明**：本项目仅为微信读书网页版（`https://weread.qq.com/`）的第三方本地容器封装，与腾讯公司及微信读书官方无任何关联。所有账号登录与阅读数据均直接由微信读书官网及本地 WebView2 容器处理，请遵守微信读书服务协议。
+
+---
 
 ## 特性
 
-- 完整加载微信读书网页并持久化本机登录状态
-- 无边框、可缩放、可拖动的紧凑窗口
-- 窗口置顶与 30%～100% 透明度调节
-- 系统托盘、关闭到托盘和单实例运行
-- 浅色/深色原生控制栏
-- 阅读时自动隐藏工具栏，鼠标贴近窗口顶边时展开
-- 隐藏网页滚动条，保留滚轮、触控板和键盘滚动
-- 全局快捷键及冲突提示
-- 自动恢复窗口位置、大小和偏好设置
-- 仅允许 HTTPS `qq.com` 域系在应用内顶级导航
+- **极简小窗**：无边框可拖拽窗口，默认 `400×600`（最小 `300×400`），四周 6px 边缘自由缩放，支持 `PerMonitorV2` 高 DPI 适配。
+- **置顶与透明度**：默认置顶，窗口透明度支持 `30%–100%` 滑块细调、托盘预设档位（100% / 80% / 60% / 40%）及快捷键循环切换。
+- **沉浸阅读**：工具栏默认 1.2 秒自动隐藏（鼠标移至顶部边缘自动唤出）；禁用页面滚动条并动态采样页面背景色自适应遮罩右侧边缘，深色模式下无白边割裂感。
+- **深浅色主题**：原生工具栏与 DWM 窗口边框支持深/浅色一键切换。
+- **全局快捷键（老板键）**：支持随时呼出/隐藏、一键藏入托盘、置顶/透明度/主题切换；快捷键被占用时自动通过托盘气泡提示。
+- **单实例与托盘常驻**：关闭按钮默认最小化到系统托盘；重复启动自动唤醒已有窗口；托盘菜单支持返回微信读书首页及常用设置。
+- **状态持久化**：自动保存窗口位置（启动时校验多屏工作区，防止窗口跑出屏幕）、尺寸、透明度、置顶、主题与工具栏设置；支持异常 JSON 自动回退恢复。
+- **安全导航边界**：WebView2 内部仅允许访问 `https://qq.com` 及 `https://*.qq.com`，其余外部链接自动转交系统默认浏览器打开；禁用 DevTools 且不向网页暴露任何宿主 .NET 对象。
 
-## 为什么体积很小
+### 为什么体积很小
 
-旧版本使用 Electron，将 Chromium 一起打包。2.0 改为复用 Windows 的 WebView2 Runtime：
+不捆绑 Chromium 内核与 Node.js 运行时，直接复用 Windows 系统自带的 `.NET Framework 4.8` 与 `Microsoft Edge WebView2 Runtime`：
 
-| 产物 | 体积 |
-| --- | ---: |
-| 旧 Electron 安装包 | 约 72.86 MB |
-| 新版完整运行目录 | 约 0.92 MB |
-| 新版便携 ZIP | 约 0.27 MB |
+| 方案 | 典型产物大小 | 说明 |
+| --- | --- | --- |
+| 常见 Electron 封装 | ~70 MB+（实测对比约 72.86 MB） | 自带完整 Chromium + Node.js |
+| **WeReadTiny（WebView2）** | 目录约 0.92 MB / ZIP 约 0.27 MB | 仅含主程序、WebView2 加载器与图标 |
 
-代价是目标机器必须已经安装 .NET Framework 4.8 和 WebView2 Runtime。
+---
 
-## 使用
+## 快速开始
 
 ### 系统要求
 
-- Windows 10 或 Windows 11 x64
-- .NET Framework 4.8
-- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2)
+- **操作系统**：Windows 10 / Windows 11（64 位 `x64`）
+- **运行时**：`.NET Framework 4.8`（Windows 10 1903+ / Windows 11 默认内置）
+- **浏览器内核**：[Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2)（Windows 11 及新版 Windows 10 通常已预装；如缺失，程序会在启动页提示并提供重试）
 
-从 GitHub Releases 下载便携 ZIP，完整解压后运行 `WeReadStealth.exe`。不要只复制 EXE，旁边的 DLL 和 `Assets` 目录也是运行所需文件。
+### 下载运行
+
+1. 前往 [GitHub Releases](https://github.com/zhangjk1207/WeReadTiny/releases) 下载最新便携包 `WeReadStealth.zip`。
+2. **完整解压**压缩包内所有文件（保留 `WeReadStealth.exe`、`.config`、WebView2 DLL 与 `Assets/` 目录）。
+3. 双击 `WeReadStealth.exe` 即可启动。
+
+> 注：界面标题与项目展示名为 `WeReadTiny`，底层可执行文件与本地数据目录沿用内部名称 `WeReadStealth`。
 
 ### 快捷键
 
 | 快捷键 | 功能 |
 | --- | --- |
-| `Ctrl + Shift + W` | 显示或隐藏窗口 |
-| `Ctrl + Shift + B` | 立即隐藏到托盘 |
+| `Ctrl + Shift + W` | 显示 / 隐藏窗口 |
+| `Ctrl + Shift + B` | 立即隐藏到系统托盘（老板键） |
 | `Ctrl + Shift + T` | 切换窗口置顶 |
-| `Ctrl + Shift + O` | 循环切换 100%、80%、60% 透明度 |
-| `Ctrl + Shift + M` | 切换浅色/深色主题 |
+| `Ctrl + Shift + O` | 循环切换透明度（`100% → 80% → 60%`） |
+| `Ctrl + Shift + M` | 切换浅色 / 深色主题 |
 
-### 沉浸阅读与透明度
+- 托盘图标**双击**可立即恢复并置前窗口；**右键**可切换置顶、自动隐藏工具栏、透明度档位、主题、返回微信读书首页或彻底退出。
 
-- 鼠标离开顶部工具栏约 1.2 秒后，工具栏会自动隐藏。
-- 将鼠标贴近窗口最上方 8px，工具栏会重新展开。
-- 展开工具栏后可以直接拖动透明度滑块，范围为 30%～100%。
-- 托盘菜单的“透明度”子菜单可快速选择 100%、80%、60% 或 40%。
-- `Ctrl + Shift + O` 可以在 100%、80% 和 60% 之间循环切换。
-- 托盘菜单可以关闭“自动隐藏工具栏”，让控制栏保持显示。
-- 网页滚动条会被隐藏，仍可使用滚轮、触控板、方向键、PageUp 和 PageDown 阅读。
+---
 
 ## 从源码构建
 
-构建需要 Windows 和 [.NET 8 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)：
+需要 Windows 环境与 [.NET 8 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)（`global.json` 锁定 `8.0.400`，自动向前兼容同主版本特性版）。
 
 ```powershell
+# 1. 按锁文件还原依赖
 dotnet restore WeReadStealth.sln --locked-mode
+
+# 2. Release 构建
 dotnet build WeReadStealth.sln -c Release --no-restore
+
+# 3. 运行内置测试套件（9 项单元测试）
 dotnet run --project tests/WeReadStealth.Tests/WeReadStealth.Tests.csproj -c Release --no-build
+
+# 4. 打包便携发布版（生成 publish/ 与 publish/WeReadStealth.zip）
 powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
 ```
 
-构建产物位于 `publish/`，其中 `WeReadStealth.zip` 可直接分发。
+也提供两个快捷脚本：
+- `build.bat`：一键调用 `build.ps1` 完成构建与打包（支持 `-SkipTests` 传给 `build.ps1`）。
+- `start.bat`：优先启动 `publish\WeReadStealth.exe`，未打包时自动通过 `dotnet run` 启动。
+
+---
 
 ## 数据与隐私
 
-设置和浏览器数据仅保存在当前 Windows 用户目录：
+所有本地数据均保存在当前用户的 `%LOCALAPPDATA%\WeReadStealth\` 目录下：
+
+- `settings.json`：窗口几何信息、透明度、置顶、主题与工具栏自动隐藏配置（采用 `.tmp` 原子替换写入）。
+- `WebView2/`：WebView2 浏览器数据目录（登录态 Cookie 与页面缓存）。
+
+本项目不包含任何遥测、统计上报、自动更新请求或额外网络访问，也不采集或中转账号凭据。卸载时直接删除解压目录和 `%LOCALAPPDATA%\WeReadStealth\` 即可。
+
+---
+
+## 项目结构与文档
 
 ```text
-%LOCALAPPDATA%\WeReadStealth
+WeReadTiny/
+├── WeReadStealth.sln
+├── build.ps1 / build.bat / start.bat   # 构建、打包与启动脚本
+├── src/WeReadStealth/                  # WinForms + WebView2 主程序 (.NET 4.8, x64)
+├── tests/WeReadStealth.Tests/          # 配置、策略、桥接与窗口样式测试
+├── docs/ARCHITECTURE.md                # 架构设计与模块说明
+├── CHANGELOG.md                        # 版本变更记录
+├── CONTRIBUTING.md                     # 贡献指南
+└── SECURITY.md                         # 安全策略
 ```
 
-应用不收集遥测，不内置账号凭据，也不会把登录数据写入项目或发布包。删除上述目录会同时重置窗口设置和微信读书登录状态。
-
-## 项目结构
-
-```text
-src/WeReadStealth/        应用源码
-tests/WeReadStealth.Tests 设置层测试
-docs/                     架构文档
-.github/                  CI 与协作模板
-build.ps1                 可复现发布脚本
-```
-
-架构细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，参与开发前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按 [SECURITY.md](SECURITY.md) 私密报告。
+---
 
 ## 许可证
 
-本项目使用 [MIT License](LICENSE)。
+本项目采用 [MIT License](LICENSE) 开源。
