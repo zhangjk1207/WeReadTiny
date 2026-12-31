@@ -23,44 +23,23 @@ namespace WeReadStealth
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += OnThreadException;
+                AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
 
                 try
                 {
                     using (EventWaitHandle activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName))
                     using (MainForm mainForm = new MainForm(new SettingsStore()))
+                    using (ActivationListener listener = new ActivationListener(activationEvent, mainForm))
                     {
-                        Thread activationThread = new Thread(new ThreadStart(delegate
-                        {
-                            try
-                            {
-                                while (!mainForm.IsDisposed)
-                                {
-                                    if (!activationEvent.WaitOne(500))
-                                    {
-                                        continue;
-                                    }
-
-                                    if (!mainForm.IsDisposed && mainForm.IsHandleCreated)
-                                    {
-                                        mainForm.BeginInvoke(new Action(mainForm.ShowFromTray));
-                                    }
-                                }
-                            }
-                            catch (ObjectDisposedException)
-                            {
-                                // Application shutdown disposes the event while the background listener exits.
-                            }
-                        }))
-                        {
-                            IsBackground = true,
-                            Name = "Single-instance activation listener"
-                        };
-                        activationThread.Start();
+                        listener.Start();
                         Application.Run(mainForm);
                     }
                 }
                 catch (Exception exception)
                 {
+                    AppLog.Write(exception);
                     MessageBox.Show(
                         "应用启动失败。\r\n\r\n" + exception.Message,
                         "WeReadTiny",
@@ -68,6 +47,31 @@ namespace WeReadStealth
                         MessageBoxIcon.Error);
                 }
             }
+        }
+
+        private static void OnThreadException(object sender, ThreadExceptionEventArgs eventArgs)
+        {
+            ReportUnhandled(eventArgs.Exception);
+        }
+
+        private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs eventArgs)
+        {
+            ReportUnhandled(eventArgs.ExceptionObject as Exception);
+        }
+
+        private static void ReportUnhandled(Exception exception)
+        {
+            if (exception == null)
+            {
+                return;
+            }
+
+            AppLog.Write(exception);
+            MessageBox.Show(
+                "发生未处理的错误，程序会继续运行。\r\n\r\n" + exception.Message + "\r\n\r\n详细信息已写入 %LOCALAPPDATA%\\WeReadStealth\\error.log。",
+                "WeReadTiny",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
 
         private static void SignalExistingInstance()
@@ -82,6 +86,77 @@ namespace WeReadStealth
             catch (WaitHandleCannotBeOpenedException)
             {
                 // The first process is still starting and will show itself shortly.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // An existing instance from another security context owns the event.
+            }
+        }
+
+        private sealed class ActivationListener : IDisposable
+        {
+            private readonly EventWaitHandle _activationEvent;
+            private readonly MainForm _mainForm;
+            private readonly Thread _thread;
+            private volatile bool _stopped;
+
+            internal ActivationListener(EventWaitHandle activationEvent, MainForm mainForm)
+            {
+                _activationEvent = activationEvent;
+                _mainForm = mainForm;
+                _thread = new Thread(Listen)
+                {
+                    IsBackground = true,
+                    Name = "Single-instance activation listener"
+                };
+            }
+
+            internal void Start()
+            {
+                _thread.Start();
+            }
+
+            public void Dispose()
+            {
+                _stopped = true;
+                if (_thread.IsAlive)
+                {
+                    _thread.Join(1000);
+                }
+            }
+
+            private void Listen()
+            {
+                while (!_stopped && !_mainForm.IsDisposed)
+                {
+                    try
+                    {
+                        if (!_activationEvent.WaitOne(250))
+                        {
+                            continue;
+                        }
+
+                        if (_stopped || _mainForm.IsDisposed || !_mainForm.IsHandleCreated)
+                        {
+                            continue;
+                        }
+
+                        _mainForm.BeginInvoke(new Action(_mainForm.ShowFromTray));
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        return;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // The window handle is being recreated or torn down; keep listening.
+                    }
+                    catch (Exception exception)
+                    {
+                        AppLog.Write(exception);
+                        return;
+                    }
+                }
             }
         }
     }

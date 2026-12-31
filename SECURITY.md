@@ -19,7 +19,7 @@
 ## 安全边界
 
 - 应用不内置腾讯或微信读书账号凭据。
-- 顶级内嵌导航仅允许 HTTPS 的 `qq.com` 域系，其他网页交给系统浏览器。
+- 主框架内嵌导航仅允许 `qq.com`、`weread.qq.com`（含子域）、`weixin.qq.com`（含子域）的 http/https 页面，其他网页交给系统浏览器。
 - 应用没有向网页暴露本机对象或任意文件访问接口。
-- 设置与 WebView2 浏览器数据保存在 `%LOCALAPPDATA%\WeReadStealth`，不应进入源码仓库或错误报告。
+- 设置、错误日志与 WebView2 浏览器数据保存在 `%LOCALAPPDATA%\WeReadStealth`，不应进入源码仓库或错误报告。
 - 发布包依赖系统 WebView2 Evergreen Runtime，应保持 Windows 和 WebView2 更新。

@@ -6,7 +6,7 @@ namespace WeReadStealth
     [DataContract]
     public sealed class AppSettings
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         public const int MinimumWidth = 300;
         public const int MinimumHeight = 400;
 
@@ -37,6 +37,9 @@ namespace WeReadStealth
         [DataMember(Order = 9)]
         public bool AutoHideToolbar { get; set; }
 
+        [DataMember(Order = 10)]
+        public bool GlobalHotkeysEnabled { get; set; }
+
         public static AppSettings CreateDefault()
         {
             return new AppSettings
@@ -47,15 +50,21 @@ namespace WeReadStealth
                 AlwaysOnTop = true,
                 Theme = "light",
                 Version = CurrentVersion,
-                AutoHideToolbar = true
+                AutoHideToolbar = true,
+                GlobalHotkeysEnabled = true
             };
         }
 
         public void Normalize()
         {
-            if (Version < CurrentVersion)
+            if (Version < 2)
             {
                 AutoHideToolbar = true;
+            }
+
+            if (Version < 3)
+            {
+                GlobalHotkeysEnabled = true;
             }
 
             Version = CurrentVersion;
@@ -85,7 +94,8 @@ namespace WeReadStealth
                 AlwaysOnTop = AlwaysOnTop,
                 Theme = Theme,
                 Version = Version,
-                AutoHideToolbar = AutoHideToolbar
+                AutoHideToolbar = AutoHideToolbar,
+                GlobalHotkeysEnabled = GlobalHotkeysEnabled
             };
         }
     }

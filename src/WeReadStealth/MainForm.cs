@@ -1,30 +1,33 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 
 namespace WeReadStealth
 {
-    internal sealed class MainForm : Form
+    internal sealed class MainForm : Form, ITrayHost
     {
-        private const int ControlBarHeight = 36;
-        private const int ResizeBorderWidth = 6;
-        private static readonly Uri HomeUri = new Uri("https://weread.qq.com/");
+        private const int BaseControlBarHeight = 36;
+        private const int BaseResizeBorderWidth = 6;
+        private const int BaseScrollbarMaskWidth = 12;
+        private const int BaseToolbarButtonWidth = 32;
+        private const int BaseOpacityColumnWidth = 140;
+        private const int BaseOpacityLabelWidth = 52;
+        private const int BaseErrorPadding = 24;
+        private const int BaseErrorButtonHeight = 36;
 
         private readonly SettingsStore _settingsStore;
         private readonly AppSettings _settings;
-        private readonly WebView2 _webView;
+        private readonly WebViewHost _webViewHost;
         private readonly Panel _controlBar;
+        private readonly TableLayoutPanel _toolbarLayout;
         private readonly Panel _scrollbarMask;
         private readonly Label _titleLabel;
         private readonly Button _themeButton;
         private readonly Button _pinButton;
+        private readonly TableLayoutPanel _opacityPanel;
         private readonly TrackBar _opacitySlider;
         private readonly Label _opacityLabel;
         private readonly Button _hideButton;
@@ -32,16 +35,20 @@ namespace WeReadStealth
         private readonly Panel _errorPanel;
         private readonly Label _errorLabel;
         private readonly Button _retryButton;
-        private readonly NotifyIcon _trayIcon;
-        private readonly ContextMenuStrip _trayMenu;
+        private readonly TrayIconController _tray;
         private readonly Timer _saveTimer;
         private readonly Timer _toolbarTimer;
         private readonly ToolTip _toolTip;
+        private readonly Font _titleFont;
+        private readonly Font _smallFont;
+        private readonly Font _errorFont;
+        private readonly Font _symbolFont;
+        private readonly Icon _applicationIcon;
 
         private HotkeyManager _hotkeyManager;
-        private Icon _applicationIcon;
+        private bool _hotkeyConflictsNotified;
+        private bool _saveErrorNotified;
         private bool _exitRequested;
-        private bool _webViewReady;
         private DateTime _lastToolbarInteractionUtc;
 
         internal MainForm(SettingsStore settingsStore)
@@ -51,10 +58,8 @@ namespace WeReadStealth
 
             Text = "WeReadTiny";
             FormBorderStyle = FormBorderStyle.None;
-            MinimumSize = new Size(AppSettings.MinimumWidth, AppSettings.MinimumHeight);
             StartPosition = FormStartPosition.Manual;
             DoubleBuffered = true;
-            KeyPreview = true;
             TopMost = _settings.AlwaysOnTop;
             Opacity = _settings.Opacity;
             SetInitialBounds();
@@ -72,26 +77,24 @@ namespace WeReadStealth
                 ShowAlways = true
             };
 
-            _webView = new WebView2
-            {
-                Dock = DockStyle.Fill,
-                DefaultBackgroundColor = Color.White
-            };
+            _titleFont = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
+            _smallFont = new Font("Segoe UI", 8F);
+            _errorFont = new Font("Microsoft YaHei UI", 10F);
+            _symbolFont = new Font("Segoe UI Symbol", 11F);
+
+            _webViewHost = new WebViewHost(ShowError, HideError, ApplyPageBackground);
 
             _controlBar = new Panel
             {
-                Dock = DockStyle.Top,
-                Height = ControlBarHeight,
                 Padding = new Padding(6, 2, 2, 2)
             };
 
             _scrollbarMask = new Panel
             {
-                BackColor = _settings.Theme == "dark" ? UiTheme.Dark.Background : UiTheme.Light.Background,
                 TabStop = false
             };
 
-            TableLayoutPanel toolbarLayout = new TableLayoutPanel
+            _toolbarLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 6,
@@ -99,13 +102,13 @@ namespace WeReadStealth
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
-            toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
-            toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
-            toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
-            toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
-            toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
-            toolbarLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            _toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
+            _toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
+            _toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
+            _toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
+            _toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
+            _toolbarLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             _titleLabel = new Label
             {
@@ -113,7 +116,7 @@ namespace WeReadStealth
                 AutoEllipsis = true,
                 Text = "微信读书",
                 TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold),
+                Font = _titleFont,
                 Margin = new Padding(4, 0, 2, 0)
             };
 
@@ -122,7 +125,7 @@ namespace WeReadStealth
             _hideButton = CreateToolbarButton("−", "隐藏 (Ctrl+Shift+W)", "隐藏到系统托盘");
             _closeButton = CreateToolbarButton("×", "关闭到托盘 (Ctrl+Shift+B)", "关闭按钮会将窗口隐藏到系统托盘");
 
-            TableLayoutPanel opacityPanel = new TableLayoutPanel
+            _opacityPanel = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
@@ -130,17 +133,18 @@ namespace WeReadStealth
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
-            opacityPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            opacityPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52));
-            opacityPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            _opacityPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _opacityPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
+            _opacityPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             _opacitySlider = new TrackBar
             {
-                Minimum = 30,
-                Maximum = 100,
+                Minimum = OpacityPolicy.MinimumPercent,
+                Maximum = OpacityPolicy.MaximumPercent,
                 TickStyle = TickStyle.None,
                 SmallChange = 2,
                 LargeChange = 10,
-                Value = (int)Math.Round(_settings.Opacity * 100),
+                TabStop = false,
+                Value = OpacityPolicy.Clamp((int)Math.Round(_settings.Opacity * 100)),
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 2, 0, 0)
             };
@@ -149,22 +153,22 @@ namespace WeReadStealth
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleCenter,
                 Text = _opacitySlider.Value + "%",
-                Font = new Font("Segoe UI", 8F),
+                Font = _smallFont,
                 Margin = Padding.Empty
             };
-            opacityPanel.Controls.Add(_opacitySlider, 0, 0);
-            opacityPanel.Controls.Add(_opacityLabel, 1, 0);
-            _toolTip.SetToolTip(opacityPanel, "调整整个窗口透明度");
+            _opacityPanel.Controls.Add(_opacitySlider, 0, 0);
+            _opacityPanel.Controls.Add(_opacityLabel, 1, 0);
+            _toolTip.SetToolTip(_opacityPanel, "调整整个窗口透明度");
             _toolTip.SetToolTip(_opacitySlider, "调整整个窗口透明度");
             _toolTip.SetToolTip(_opacityLabel, "调整整个窗口透明度");
 
-            toolbarLayout.Controls.Add(_titleLabel, 0, 0);
-            toolbarLayout.Controls.Add(_themeButton, 1, 0);
-            toolbarLayout.Controls.Add(_pinButton, 2, 0);
-            toolbarLayout.Controls.Add(opacityPanel, 3, 0);
-            toolbarLayout.Controls.Add(_hideButton, 4, 0);
-            toolbarLayout.Controls.Add(_closeButton, 5, 0);
-            _controlBar.Controls.Add(toolbarLayout);
+            _toolbarLayout.Controls.Add(_titleLabel, 0, 0);
+            _toolbarLayout.Controls.Add(_themeButton, 1, 0);
+            _toolbarLayout.Controls.Add(_pinButton, 2, 0);
+            _toolbarLayout.Controls.Add(_opacityPanel, 3, 0);
+            _toolbarLayout.Controls.Add(_hideButton, 4, 0);
+            _toolbarLayout.Controls.Add(_closeButton, 5, 0);
+            _controlBar.Controls.Add(_toolbarLayout);
 
             _errorPanel = new Panel
             {
@@ -176,7 +180,7 @@ namespace WeReadStealth
             {
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Font = new Font("Microsoft YaHei UI", 10F),
+                Font = _errorFont,
                 AutoEllipsis = true
             };
             _retryButton = new Button
@@ -189,20 +193,16 @@ namespace WeReadStealth
             _errorPanel.Controls.Add(_errorLabel);
             _errorPanel.Controls.Add(_retryButton);
 
-            Controls.Add(_webView);
+            Controls.Add(_webViewHost.Control);
+            Controls.Add(_scrollbarMask);
             Controls.Add(_errorPanel);
             Controls.Add(_controlBar);
-            Controls.Add(_scrollbarMask);
-            UpdateScrollbarMaskBounds();
+            Controls.SetChildIndex(_controlBar, 0);
+            Controls.SetChildIndex(_errorPanel, 1);
+            Controls.SetChildIndex(_scrollbarMask, 2);
+            Controls.SetChildIndex(_webViewHost.Control, 3);
 
-            _trayMenu = new ContextMenuStrip();
-            _trayIcon = new NotifyIcon
-            {
-                Text = "WeReadTiny",
-                Icon = _applicationIcon ?? SystemIcons.Application,
-                Visible = true,
-                ContextMenuStrip = _trayMenu
-            };
+            _tray = new TrayIconController(this, _settings, _applicationIcon);
 
             _saveTimer = new Timer { Interval = 400 };
             _saveTimer.Tick += SaveTimerOnTick;
@@ -216,15 +216,14 @@ namespace WeReadStealth
             _hideButton.Click += delegate { HideToTray(); };
             _closeButton.Click += delegate { HideToTray(); };
             _opacitySlider.ValueChanged += OpacitySliderOnValueChanged;
-            _retryButton.Click += async delegate { await InitializeOrReloadWebViewAsync(); };
-            _trayIcon.DoubleClick += delegate { ShowFromTray(); };
+            _retryButton.Click += async delegate { await _webViewHost.InitializeOrReloadAsync(); };
             _titleLabel.MouseDown += DragWindow;
             _controlBar.MouseDown += DragWindow;
 
             LocationChanged += delegate { ScheduleSettingsSave(); };
             SizeChanged += delegate
             {
-                UpdateScrollbarMaskBounds();
+                UpdateLayoutBounds();
                 ScheduleSettingsSave();
             };
             FormClosing += MainFormOnFormClosing;
@@ -232,10 +231,25 @@ namespace WeReadStealth
 
             ApplyTheme();
             UpdatePinState();
-            RebuildTrayMenu();
+            ApplyMetrics();
         }
 
-        internal void ShowFromTray()
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams parameters = base.CreateParams;
+                parameters.Style = WindowStyles.AddResizable(parameters.Style);
+                return parameters;
+            }
+        }
+
+        public bool IsWindowVisible
+        {
+            get { return Visible; }
+        }
+
+        public void ShowFromTray()
         {
             if (IsDisposed)
             {
@@ -254,27 +268,37 @@ namespace WeReadStealth
             SetToolbarVisible(true);
             Activate();
             NativeMethods.SetForegroundWindow(Handle);
-            RebuildTrayMenu();
         }
 
-        protected override CreateParams CreateParams
+        public void HideToTray()
         {
-            get
-            {
-                CreateParams parameters = base.CreateParams;
-                parameters.Style = WindowStyles.AddResizable(parameters.Style);
-                return parameters;
-            }
+            Hide();
+        }
+
+        public void ExitApplication()
+        {
+            SaveSettingsNow();
+            _exitRequested = true;
+            Close();
+        }
+
+        public void NavigateHome()
+        {
+            ShowFromTray();
+            _ = _webViewHost.GoHomeAsync();
         }
 
         protected override void OnHandleCreated(EventArgs eventArgs)
         {
             base.OnHandleCreated(eventArgs);
-            if (_settings != null)
-            {
-                UiTheme theme = _settings.Theme == "dark" ? UiTheme.Dark : UiTheme.Light;
-                ApplyWindowFrameTheme(theme);
-            }
+            ApplyWindowFrameTheme();
+            UpdateLayoutBounds();
+        }
+
+        protected override void OnDpiChanged(DpiChangedEventArgs eventArgs)
+        {
+            base.OnDpiChanged(eventArgs);
+            ApplyMetrics();
         }
 
         protected override void WndProc(ref Message message)
@@ -291,7 +315,7 @@ namespace WeReadStealth
                 if (message.Result.ToInt32() == NativeMethods.HtClient)
                 {
                     Point clientPoint = PointToClient(GetScreenPoint(message.LParam));
-                    int hit = GetResizeHit(clientPoint);
+                    int hit = WindowResizePolicy.GetHit(clientPoint, ClientSize, ScalePx(BaseResizeBorderWidth));
                     if (hit != NativeMethods.HtClient)
                     {
                         message.Result = new IntPtr(hit);
@@ -309,134 +333,128 @@ namespace WeReadStealth
         {
             if (disposing)
             {
-                _saveTimer?.Dispose();
-                _toolbarTimer?.Dispose();
+                _saveTimer.Dispose();
+                _toolbarTimer.Dispose();
                 _hotkeyManager?.Dispose();
-                _trayIcon.Visible = false;
-                _trayIcon.Dispose();
-                _trayMenu.Dispose();
+                _tray.Dispose();
                 _toolTip.Dispose();
-                _webView.Dispose();
+                _webViewHost.Dispose();
+                _titleFont.Dispose();
+                _smallFont.Dispose();
+                _errorFont.Dispose();
+                _symbolFont.Dispose();
                 _applicationIcon?.Dispose();
             }
 
             base.Dispose(disposing);
         }
 
+        internal Control WebViewControl
+        {
+            get { return _webViewHost.Control; }
+        }
+
+        internal Control ToolbarControl
+        {
+            get { return _controlBar; }
+        }
+
+        internal Control ScrollbarMaskControl
+        {
+            get { return _scrollbarMask; }
+        }
+
+        internal Control ErrorPanelControl
+        {
+            get { return _errorPanel; }
+        }
+
+        internal bool IsToolbarVisible
+        {
+            get { return _controlBar.Visible; }
+        }
+
+        internal void SetToolbarVisible(bool visible)
+        {
+            if (_controlBar.Visible != visible)
+            {
+                _controlBar.Visible = visible;
+            }
+        }
+
+        internal bool IsOpacitySliderFocused
+        {
+            get { return _opacitySlider.Focused; }
+        }
+
+        internal void FocusOpacitySlider()
+        {
+            _opacitySlider.Focus();
+        }
+
+        internal void EvaluateToolbar(Point screenCursor, DateTime utcNow)
+        {
+            Point clientCursor = PointToClient(screenCursor);
+            bool cursorInside = clientCursor.X >= 0
+                && clientCursor.Y >= 0
+                && clientCursor.X < ClientSize.Width
+                && clientCursor.Y < ClientSize.Height;
+            int cursorY = cursorInside ? ToLogicalPixels(clientCursor.Y) : -1;
+            bool cursorInteracting = cursorInside
+                && (_controlBar.Visible
+                    ? cursorY <= ToolbarVisibilityPolicy.InteractionHeight
+                    : cursorY <= ToolbarVisibilityPolicy.RevealEdgeHeight);
+            if (cursorInteracting)
+            {
+                _lastToolbarInteractionUtc = utcNow;
+            }
+
+            TimeSpan timeSinceInteraction = utcNow - _lastToolbarInteractionUtc;
+            bool shouldShow = ToolbarVisibilityPolicy.ShouldShow(
+                _settings.AutoHideToolbar,
+                _controlBar.Visible,
+                cursorInside,
+                cursorY,
+                timeSinceInteraction);
+            SetToolbarVisible(shouldShow);
+        }
+
         private async void MainFormOnShown(object sender, EventArgs eventArgs)
         {
             _lastToolbarInteractionUtc = DateTime.UtcNow;
-            _hotkeyManager = new HotkeyManager(Handle);
-            IReadOnlyList<AppHotkey> conflicts = _hotkeyManager.RegisterDefaults();
-            if (conflicts.Count > 0)
-            {
-                string names = string.Join(", ", conflicts.Select(GetHotkeyText));
-                _trayIcon.ShowBalloonTip(5000, "部分快捷键不可用", names + " 已被其他程序占用。", ToolTipIcon.Warning);
-            }
-
-            RebuildTrayMenu();
-            await InitializeOrReloadWebViewAsync();
-        }
-
-        private async Task InitializeOrReloadWebViewAsync()
-        {
-            HideError();
 
             try
             {
-                if (!_webViewReady)
-                {
-                    string userDataFolder = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "WeReadStealth",
-                        "WebView2");
-                    CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(
-                        null,
-                        userDataFolder,
-                        WebViewEnvironment.CreateOptions());
-                    await _webView.EnsureCoreWebView2Async(environment);
-                    await ConfigureWebViewAsync();
-                    _webViewReady = true;
-                }
-
-                _webView.CoreWebView2.Navigate(HomeUri.AbsoluteUri);
-            }
-            catch (WebView2RuntimeNotFoundException)
-            {
-                ShowError("未检测到 Microsoft Edge WebView2 Runtime。请安装运行时后重试。", true);
+                _hotkeyManager = new HotkeyManager(Handle);
+                ApplyHotkeySettings();
+                await _webViewHost.InitializeOrReloadAsync();
             }
             catch (Exception exception)
             {
-                ShowError("WebView2 初始化失败：" + exception.Message, true);
+                AppLog.Write(exception);
+                ShowError("初始化失败：" + exception.Message);
             }
         }
 
-        private async Task ConfigureWebViewAsync()
+        private void ApplyHotkeySettings()
         {
-            CoreWebView2Settings settings = _webView.CoreWebView2.Settings;
-            settings.AreDevToolsEnabled = false;
-            settings.IsStatusBarEnabled = false;
-            settings.IsZoomControlEnabled = true;
-            settings.AreDefaultScriptDialogsEnabled = true;
-            settings.AreDefaultContextMenusEnabled = true;
-            settings.IsWebMessageEnabled = true;
-            await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(WebViewPageBridge.BackgroundWatcherScript);
-            _webView.CoreWebView2.WebMessageReceived += WebViewOnWebMessageReceived;
-            _webView.CoreWebView2.NavigationStarting += delegate (object sender, CoreWebView2NavigationStartingEventArgs args)
-            {
-                if (!IsSafeWebUri(args.Uri))
-                {
-                    args.Cancel = true;
-                    OpenExternal(args.Uri);
-                }
-            };
-
-            _webView.CoreWebView2.NavigationCompleted += delegate (object sender, CoreWebView2NavigationCompletedEventArgs args)
-            {
-                if (args.IsSuccess)
-                {
-                    HideError();
-                }
-                else
-                {
-                    ShowError("微信读书加载失败，请检查网络后重试。错误：" + args.WebErrorStatus, true);
-                }
-            };
-
-            _webView.CoreWebView2.NewWindowRequested += delegate (object sender, CoreWebView2NewWindowRequestedEventArgs args)
-            {
-                args.Handled = true;
-                if (IsSafeWebUri(args.Uri))
-                {
-                    _webView.CoreWebView2.Navigate(args.Uri);
-                }
-                else
-                {
-                    OpenExternal(args.Uri);
-                }
-            };
-
-            _webView.CoreWebView2.ProcessFailed += delegate
-            {
-                ShowError("网页进程意外退出，请点击重试。", true);
-            };
-        }
-
-        private void WebViewOnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs eventArgs)
-        {
-            string message;
-            try
-            {
-                message = eventArgs.TryGetWebMessageAsString();
-            }
-            catch (ArgumentException)
+            if (_hotkeyManager == null)
             {
                 return;
             }
 
-            if (WebViewPageBridge.TryParseBackgroundMessage(message, out Color color))
+            _hotkeyManager.UnregisterAll();
+            if (!_settings.GlobalHotkeysEnabled)
             {
-                _scrollbarMask.BackColor = color;
+                return;
+            }
+
+            IReadOnlyList<AppHotkey> conflicts = _hotkeyManager.RegisterDefaults();
+            if (conflicts.Count > 0 && !_hotkeyConflictsNotified)
+            {
+                _hotkeyConflictsNotified = true;
+                string names = string.Join(", ", conflicts.Select(GetHotkeyText));
+                _tray.ShowBalloon("部分快捷键不可用", names + " 已被其他程序占用。", ToolTipIcon.Warning);
             }
         }
 
@@ -453,6 +471,7 @@ namespace WeReadStealth
                     {
                         ShowFromTray();
                     }
+
                     break;
                 case AppHotkey.HideImmediately:
                     HideToTray();
@@ -469,40 +488,45 @@ namespace WeReadStealth
             }
         }
 
-        private void ToggleTopMost()
+        public void ToggleTopMost()
         {
             _settings.AlwaysOnTop = !_settings.AlwaysOnTop;
             TopMost = _settings.AlwaysOnTop;
             UpdatePinState();
-            RebuildTrayMenu();
             ScheduleSettingsSave();
         }
 
-        private void ToggleTheme()
+        public void ToggleTheme()
         {
             _settings.Theme = _settings.Theme == "dark" ? "light" : "dark";
             ApplyTheme();
-            RebuildTrayMenu();
+            UpdatePinState();
             ScheduleSettingsSave();
+        }
+
+        public void ToggleToolbarAutoHide()
+        {
+            _settings.AutoHideToolbar = !_settings.AutoHideToolbar;
+            _lastToolbarInteractionUtc = DateTime.UtcNow;
+            SetToolbarVisible(true);
+            ScheduleSettingsSave();
+        }
+
+        public void ToggleHotkeys()
+        {
+            _settings.GlobalHotkeysEnabled = !_settings.GlobalHotkeysEnabled;
+            ApplyHotkeySettings();
+            ScheduleSettingsSave();
+        }
+
+        public void SetOpacityPercent(int percentage)
+        {
+            _opacitySlider.Value = OpacityPolicy.Clamp(percentage);
         }
 
         private void CycleOpacity()
         {
-            int nextValue;
-            if (_opacitySlider.Value > 90)
-            {
-                nextValue = 80;
-            }
-            else if (_opacitySlider.Value > 70)
-            {
-                nextValue = 60;
-            }
-            else
-            {
-                nextValue = 100;
-            }
-
-            _opacitySlider.Value = nextValue;
+            SetOpacityPercent(OpacityPolicy.Next(_opacitySlider.Value));
         }
 
         private void OpacitySliderOnValueChanged(object sender, EventArgs eventArgs)
@@ -510,22 +534,6 @@ namespace WeReadStealth
             _settings.Opacity = _opacitySlider.Value / 100.0;
             Opacity = _settings.Opacity;
             _opacityLabel.Text = _opacitySlider.Value + "%";
-            RebuildTrayMenu();
-            ScheduleSettingsSave();
-        }
-
-        private void SetOpacityPercent(int percentage)
-        {
-            int clamped = Math.Max(_opacitySlider.Minimum, Math.Min(_opacitySlider.Maximum, percentage));
-            _opacitySlider.Value = clamped;
-        }
-
-        private void ToggleToolbarAutoHide()
-        {
-            _settings.AutoHideToolbar = !_settings.AutoHideToolbar;
-            _lastToolbarInteractionUtc = DateTime.UtcNow;
-            SetToolbarVisible(true);
-            RebuildTrayMenu();
             ScheduleSettingsSave();
         }
 
@@ -536,66 +544,38 @@ namespace WeReadStealth
                 return;
             }
 
-            Point screenCursor = Cursor.Position;
-            Rectangle windowBounds = Bounds;
-            bool cursorInside = windowBounds.Contains(screenCursor);
-            int cursorY = screenCursor.Y - windowBounds.Top;
-            bool cursorInteracting = cursorInside
-                && cursorY >= 0
-                && (_controlBar.Visible
-                    ? cursorY <= ToolbarVisibilityPolicy.InteractionHeight
-                    : cursorY <= ToolbarVisibilityPolicy.RevealEdgeHeight);
-            if (_controlBar.ContainsFocus || cursorInteracting)
-            {
-                _lastToolbarInteractionUtc = DateTime.UtcNow;
-            }
-
-            TimeSpan timeSinceInteraction = DateTime.UtcNow - _lastToolbarInteractionUtc;
-            bool shouldShow = ToolbarVisibilityPolicy.ShouldShow(
-                _settings.AutoHideToolbar,
-                _controlBar.Visible,
-                cursorInside,
-                cursorY,
-                timeSinceInteraction);
-            SetToolbarVisible(shouldShow);
+            EvaluateToolbar(Cursor.Position, DateTime.UtcNow);
         }
 
-        private void SetToolbarVisible(bool visible)
+        private void UpdateLayoutBounds()
         {
-            if (_controlBar.Visible == visible)
-            {
-                return;
-            }
-
-            _controlBar.Visible = visible;
-            if (visible)
-            {
-                _controlBar.BringToFront();
-            }
-
-            PerformLayout();
-            UpdateScrollbarMaskBounds();
-        }
-
-        private void UpdateScrollbarMaskBounds()
-        {
-            int top = _controlBar != null && _controlBar.Visible ? ControlBarHeight : 0;
-            int width = 12;
+            _controlBar.Bounds = new Rectangle(0, 0, ClientSize.Width, ScalePx(BaseControlBarHeight));
+            int maskWidth = ScalePx(BaseScrollbarMaskWidth);
             _scrollbarMask.Bounds = new Rectangle(
-                Math.Max(0, ClientSize.Width - width),
-                top,
-                width,
-                Math.Max(0, ClientSize.Height - top));
-            _scrollbarMask.BringToFront();
-            if (_controlBar != null && _controlBar.Visible)
-            {
-                _controlBar.BringToFront();
-            }
+                Math.Max(0, ClientSize.Width - maskWidth),
+                0,
+                maskWidth,
+                ClientSize.Height);
+        }
+
+        private void ApplyMetrics()
+        {
+            int buttonWidth = ScalePx(BaseToolbarButtonWidth);
+            _toolbarLayout.ColumnStyles[1].Width = buttonWidth;
+            _toolbarLayout.ColumnStyles[2].Width = buttonWidth;
+            _toolbarLayout.ColumnStyles[3].Width = ScalePx(BaseOpacityColumnWidth);
+            _toolbarLayout.ColumnStyles[4].Width = buttonWidth;
+            _toolbarLayout.ColumnStyles[5].Width = buttonWidth;
+            _opacityPanel.ColumnStyles[1].Width = ScalePx(BaseOpacityLabelWidth);
+            _errorPanel.Padding = new Padding(ScalePx(BaseErrorPadding));
+            _retryButton.Height = ScalePx(BaseErrorButtonHeight);
+            MinimumSize = new Size(ScalePx(AppSettings.MinimumWidth), ScalePx(AppSettings.MinimumHeight));
+            UpdateLayoutBounds();
         }
 
         private void ApplyTheme()
         {
-            UiTheme theme = _settings.Theme == "dark" ? UiTheme.Dark : UiTheme.Light;
+            UiTheme theme = CurrentTheme;
             _controlBar.BackColor = theme.Background;
             _controlBar.ForeColor = theme.Foreground;
             _titleLabel.ForeColor = theme.Foreground;
@@ -612,15 +592,14 @@ namespace WeReadStealth
                 button.FlatAppearance.MouseOverBackColor = theme.Border;
             }
 
-            _pinButton.ForeColor = _settings.AlwaysOnTop ? theme.Accent : theme.Foreground;
             _closeButton.ForeColor = theme.Danger;
             _retryButton.ForeColor = theme.Accent;
             BackColor = theme.Border;
-            _webView.DefaultBackgroundColor = theme.Background;
-            ApplyWindowFrameTheme(theme);
+            _webViewHost.Control.DefaultBackgroundColor = theme.Background;
+            ApplyWindowFrameTheme();
         }
 
-        private void ApplyWindowFrameTheme(UiTheme theme)
+        private void ApplyWindowFrameTheme()
         {
             if (!IsHandleCreated)
             {
@@ -644,63 +623,15 @@ namespace WeReadStealth
 
         private void UpdatePinState()
         {
+            UiTheme theme = CurrentTheme;
             _pinButton.Text = _settings.AlwaysOnTop ? "●" : "○";
+            _pinButton.ForeColor = _settings.AlwaysOnTop ? theme.Accent : theme.Foreground;
             _toolTip.SetToolTip(_pinButton, _settings.AlwaysOnTop ? "已置顶，点击取消 (Ctrl+Shift+T)" : "点击置顶 (Ctrl+Shift+T)");
-            if (_controlBar != null)
-            {
-                ApplyTheme();
-            }
         }
 
-        private void RebuildTrayMenu()
+        private UiTheme CurrentTheme
         {
-            _trayMenu.Items.Clear();
-            _trayMenu.Items.Add(Visible ? "隐藏" : "显示", null, delegate
-            {
-                if (Visible) HideToTray(); else ShowFromTray();
-            });
-            ToolStripMenuItem topMostItem = new ToolStripMenuItem("置顶", null, delegate { ToggleTopMost(); })
-            {
-                Checked = _settings.AlwaysOnTop
-            };
-            _trayMenu.Items.Add(topMostItem);
-            ToolStripMenuItem autoHideItem = new ToolStripMenuItem("自动隐藏工具栏", null, delegate { ToggleToolbarAutoHide(); })
-            {
-                Checked = _settings.AutoHideToolbar
-            };
-            _trayMenu.Items.Add(autoHideItem);
-            ToolStripMenuItem opacityMenu = new ToolStripMenuItem("透明度");
-            foreach (int percentage in new[] { 100, 80, 60, 40 })
-            {
-                int selectedPercentage = percentage;
-                opacityMenu.DropDownItems.Add(new ToolStripMenuItem(percentage + "%", null, delegate { SetOpacityPercent(selectedPercentage); })
-                {
-                    Checked = _opacitySlider.Value == percentage
-                });
-            }
-            _trayMenu.Items.Add(opacityMenu);
-            _trayMenu.Items.Add(_settings.Theme == "dark" ? "浅色主题" : "深色主题", null, delegate { ToggleTheme(); });
-            _trayMenu.Items.Add("返回微信读书首页", null, delegate
-            {
-                ShowFromTray();
-                if (_webViewReady) _webView.CoreWebView2.Navigate(HomeUri.AbsoluteUri);
-            });
-            _trayMenu.Items.Add(new ToolStripSeparator());
-            _trayMenu.Items.Add("退出", null, delegate { ExitApplication(); });
-        }
-
-        private void HideToTray()
-        {
-            Hide();
-            RebuildTrayMenu();
-        }
-
-        private void ExitApplication()
-        {
-            SaveSettingsNow();
-            _exitRequested = true;
-            _trayIcon.Visible = false;
-            Close();
+            get { return _settings.Theme == "dark" ? UiTheme.Dark : UiTheme.Light; }
         }
 
         private void MainFormOnFormClosing(object sender, FormClosingEventArgs eventArgs)
@@ -748,7 +679,12 @@ namespace WeReadStealth
             }
             catch (Exception exception)
             {
-                Debug.WriteLine("Unable to save settings: " + exception);
+                AppLog.Write(exception);
+                if (!_saveErrorNotified)
+                {
+                    _saveErrorNotified = true;
+                    _tray.ShowBalloon("设置保存失败", "无法写入设置文件：" + exception.Message, ToolTipIcon.Warning);
+                }
             }
         }
 
@@ -782,7 +718,7 @@ namespace WeReadStealth
                 TabStop = false,
                 FlatStyle = FlatStyle.Flat,
                 Margin = Padding.Empty,
-                Font = new Font("Segoe UI Symbol", 11F),
+                Font = _symbolFont,
                 Cursor = Cursors.Hand
             };
             button.FlatAppearance.BorderSize = 0;
@@ -801,22 +737,45 @@ namespace WeReadStealth
             NativeMethods.SendMessage(Handle, NativeMethods.WmNcLButtonDown, new IntPtr(NativeMethods.HtCaption), IntPtr.Zero);
         }
 
-        private int GetResizeHit(Point point)
+        private int ScalePx(int pixels)
         {
-            bool left = point.X <= ResizeBorderWidth;
-            bool right = point.X >= ClientSize.Width - ResizeBorderWidth;
-            bool top = point.Y <= ResizeBorderWidth;
-            bool bottom = point.Y >= ClientSize.Height - ResizeBorderWidth;
+            return (int)Math.Round(pixels * (DeviceDpi / 96.0));
+        }
 
-            if (left && top) return NativeMethods.HtTopLeft;
-            if (right && top) return NativeMethods.HtTopRight;
-            if (left && bottom) return NativeMethods.HtBottomLeft;
-            if (right && bottom) return NativeMethods.HtBottomRight;
-            if (left) return NativeMethods.HtLeft;
-            if (right) return NativeMethods.HtRight;
-            if (top) return NativeMethods.HtTop;
-            if (bottom) return NativeMethods.HtBottom;
-            return NativeMethods.HtClient;
+        private int ToLogicalPixels(int pixels)
+        {
+            return (int)Math.Floor(pixels * 96.0 / DeviceDpi);
+        }
+
+        private void ShowError(string message)
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            _errorLabel.Text = message;
+            _errorPanel.Visible = true;
+        }
+
+        private void HideError()
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            _errorPanel.Visible = false;
+        }
+
+        private void ApplyPageBackground(Color color)
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            _scrollbarMask.BackColor = color;
         }
 
         private static Point GetScreenPoint(IntPtr lParam)
@@ -827,56 +786,9 @@ namespace WeReadStealth
             return new Point(x, y);
         }
 
-        private static bool IsSafeWebUri(string value)
+        private static Icon LoadApplicationIcon()
         {
-            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri uri) || uri.Scheme != Uri.UriSchemeHttps)
-            {
-                return false;
-            }
-
-            return string.Equals(uri.Host, "qq.com", StringComparison.OrdinalIgnoreCase)
-                || uri.Host.EndsWith(".qq.com", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static void OpenExternal(string value)
-        {
-            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri uri))
-            {
-                return;
-            }
-
-            if (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
-            {
-                return;
-            }
-
-            try
-            {
-                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-            }
-            catch (Exception exception)
-            {
-                Debug.WriteLine("Unable to open external URI: " + exception);
-            }
-        }
-
-        private void ShowError(string message, bool allowRetry)
-        {
-            _errorLabel.Text = message;
-            _retryButton.Visible = allowRetry;
-            _errorPanel.Visible = true;
-            _errorPanel.BringToFront();
-            _controlBar.BringToFront();
-        }
-
-        private void HideError()
-        {
-            _errorPanel.Visible = false;
-        }
-
-        private Icon LoadApplicationIcon()
-        {
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "icon.png");
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "icon.ico");
             if (!File.Exists(path))
             {
                 return null;
@@ -884,25 +796,16 @@ namespace WeReadStealth
 
             try
             {
-                using (Bitmap bitmap = new Bitmap(path))
-                {
-                    IntPtr handle = bitmap.GetHicon();
-                    try
-                    {
-                        using (Icon icon = Icon.FromHandle(handle))
-                        {
-                            return (Icon)icon.Clone();
-                        }
-                    }
-                    finally
-                    {
-                        NativeMethods.DestroyIcon(handle);
-                    }
-                }
+                return new Icon(path);
             }
-            catch (Exception exception)
+            catch (IOException exception)
             {
-                Debug.WriteLine("Unable to load application icon: " + exception);
+                AppLog.Write(exception);
+                return null;
+            }
+            catch (ArgumentException exception)
+            {
+                AppLog.Write(exception);
                 return null;
             }
         }

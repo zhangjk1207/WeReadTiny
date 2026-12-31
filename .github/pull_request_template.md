@@ -4,7 +4,7 @@
 
 ## 验证
 
-- [ ] `dotnet restore WeReadStealth.sln --locked-mode`
+- [ ] `dotnet restore WeReadStealth.sln`
 - [ ] `dotnet build WeReadStealth.sln -c Release --no-restore`
 - [ ] 设置层测试通过
 - [ ] 涉及界面时已在 100% 和高 DPI 缩放下检查

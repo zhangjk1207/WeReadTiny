@@ -78,20 +78,7 @@ namespace WeReadStealth
 
                 if (File.Exists(_settingsPath))
                 {
-                    try
-                    {
-                        File.Replace(temporaryPath, _settingsPath, null);
-                    }
-                    catch (PlatformNotSupportedException)
-                    {
-                        File.Delete(_settingsPath);
-                        File.Move(temporaryPath, _settingsPath);
-                    }
-                    catch (IOException)
-                    {
-                        File.Delete(_settingsPath);
-                        File.Move(temporaryPath, _settingsPath);
-                    }
+                    ReplaceExistingFile(temporaryPath, _settingsPath);
                 }
                 else
                 {
@@ -100,10 +87,46 @@ namespace WeReadStealth
             }
             finally
             {
+                DeleteTemporaryFile(temporaryPath);
+            }
+        }
+
+        private static void ReplaceExistingFile(string temporaryPath, string targetPath)
+        {
+            try
+            {
+                File.Replace(temporaryPath, targetPath, null);
+            }
+            catch (IOException)
+            {
+                File.Copy(temporaryPath, targetPath, true);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                File.Copy(temporaryPath, targetPath, true);
+            }
+            catch (PlatformNotSupportedException)
+            {
+                File.Copy(temporaryPath, targetPath, true);
+            }
+        }
+
+        private static void DeleteTemporaryFile(string temporaryPath)
+        {
+            try
+            {
                 if (File.Exists(temporaryPath))
                 {
                     File.Delete(temporaryPath);
                 }
+            }
+            catch (IOException)
+            {
+                // A stale temp file is harmless; the next save overwrites it.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // A stale temp file is harmless; the next save overwrites it.
             }
         }
     }

@@ -10,7 +10,7 @@
 - [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2)
 
 ```powershell
-dotnet restore WeReadStealth.sln --locked-mode
+dotnet restore WeReadStealth.sln
 dotnet build WeReadStealth.sln -c Release --no-restore
 dotnet run --project tests/WeReadStealth.Tests/WeReadStealth.Tests.csproj -c Release --no-build
 ```
@@ -28,14 +28,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
 - 保持现有 C# 命名和格式风格，避免无关重构。
 - 构建必须保持零警告；CI 将警告视为错误。
 - 不要提交 `%LOCALAPPDATA%\WeReadStealth`、登录信息、Cookie、截图中的个人书架或任何访问凭据。
-- 修改依赖后运行 `dotnet restore WeReadStealth.sln --use-lock-file` 并提交更新后的锁文件。
+- 修改依赖后运行 `dotnet restore WeReadStealth.sln --force-evaluate` 并提交更新后的 `packages.lock.json`。
 
 ## Pull Request 检查
 
 提交前请确认：
 
 ```powershell
-dotnet restore WeReadStealth.sln --locked-mode
+dotnet restore WeReadStealth.sln
 dotnet build WeReadStealth.sln -c Release --no-restore
 dotnet run --project tests/WeReadStealth.Tests/WeReadStealth.Tests.csproj -c Release --no-build
 ```

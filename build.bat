@@ -9,7 +9,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %*
 if errorlevel 1 (
     echo.
     echo [错误] 构建失败，请查看上方日志。

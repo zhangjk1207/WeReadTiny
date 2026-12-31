@@ -9,6 +9,7 @@ $zipStagingPath = Join-Path $buildRoot 'WeReadStealth.zip'
 $zipOutputPath = Join-Path $publishDirectory 'WeReadStealth.zip'
 $solutionPath = Join-Path $projectRoot 'WeReadStealth.sln'
 $applicationProject = Join-Path $projectRoot 'src\WeReadStealth\WeReadStealth.csproj'
+$iconPath = Join-Path $projectRoot 'src\WeReadStealth\Assets\icon.ico'
 
 function Assert-SafeBuildPath {
     param([Parameter(Mandatory = $true)][string]$Path)
@@ -31,48 +32,17 @@ function Reset-BuildDirectory {
     New-Item -ItemType Directory -Path $Path | Out-Null
 }
 
-function Write-PngIconContainer {
-    param(
-        [Parameter(Mandatory = $true)][string]$PngPath,
-        [Parameter(Mandatory = $true)][string]$IconPath
-    )
-
-    $pngBytes = [IO.File]::ReadAllBytes($PngPath)
-    $stream = [IO.File]::Open($IconPath, [IO.FileMode]::Create, [IO.FileAccess]::Write, [IO.FileShare]::None)
-    try {
-        $writer = New-Object IO.BinaryWriter($stream)
-        $writer.Write([UInt16]0)
-        $writer.Write([UInt16]1)
-        $writer.Write([UInt16]1)
-        $writer.Write([Byte]0)
-        $writer.Write([Byte]0)
-        $writer.Write([Byte]0)
-        $writer.Write([Byte]0)
-        $writer.Write([UInt16]1)
-        $writer.Write([UInt16]32)
-        $writer.Write([UInt32]$pngBytes.Length)
-        $writer.Write([UInt32]22)
-        $writer.Write($pngBytes)
-        $writer.Flush()
-    }
-    finally {
-        $stream.Dispose()
-    }
-}
-
-$iconPng = Join-Path $projectRoot 'src\WeReadStealth\Assets\icon.png'
-$iconIco = Join-Path $projectRoot 'src\WeReadStealth\Assets\icon.ico'
-if (-not (Test-Path -LiteralPath $iconIco) -or (Get-Item $iconPng).LastWriteTimeUtc -gt (Get-Item $iconIco).LastWriteTimeUtc) {
-    Write-PngIconContainer -PngPath $iconPng -IconPath $iconIco
+if (-not (Test-Path -LiteralPath $iconPath)) {
+    throw "Application icon is missing: $iconPath"
 }
 
 Write-Host '[1/4] Restoring packages...'
-dotnet restore $solutionPath --locked-mode
+dotnet restore $solutionPath
 if ($LASTEXITCODE -ne 0) { throw 'Package restore failed.' }
 
 if (-not $SkipTests) {
     Write-Host '[2/4] Running tests...'
-    dotnet run --project (Join-Path $projectRoot 'tests\WeReadStealth.Tests\WeReadStealth.Tests.csproj') -c Release
+    dotnet run --project (Join-Path $projectRoot 'tests\WeReadStealth.Tests\WeReadStealth.Tests.csproj') -c Release --no-restore
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 }
 else {
@@ -122,7 +92,7 @@ Copy-Item -LiteralPath $loader.FullName -Destination (Join-Path $publishDirector
 
 $assetOutput = Join-Path $publishDirectory 'Assets'
 New-Item -ItemType Directory -Path $assetOutput | Out-Null
-Copy-Item -LiteralPath $iconPng -Destination $assetOutput
+Copy-Item -LiteralPath $iconPath -Destination $assetOutput
 
 Write-Host '[4/4] Creating portable zip...'
 if (Test-Path -LiteralPath $zipStagingPath) {

@@ -34,6 +34,16 @@ namespace WeReadStealth
             return conflicts;
         }
 
+        internal void UnregisterAll()
+        {
+            foreach (int id in _registeredIds)
+            {
+                NativeMethods.UnregisterHotKey(_windowHandle, id);
+            }
+
+            _registeredIds.Clear();
+        }
+
         internal bool TryGetHotkey(Message message, out AppHotkey hotkey)
         {
             if (message.Msg == NativeMethods.WmHotkey && _registeredIds.Contains(message.WParam.ToInt32()))
@@ -48,12 +58,7 @@ namespace WeReadStealth
 
         public void Dispose()
         {
-            foreach (int id in _registeredIds)
-            {
-                NativeMethods.UnregisterHotKey(_windowHandle, id);
-            }
-
-            _registeredIds.Clear();
+            UnregisterAll();
         }
 
         private void Register(AppHotkey hotkey, Keys key, ICollection<AppHotkey> conflicts)

@@ -13,14 +13,15 @@
 
 ## 特性
 
-- **极简小窗**：无边框可拖拽窗口，默认 `400×600`（最小 `300×400`），四周 6px 边缘自由缩放，支持 `PerMonitorV2` 高 DPI 适配。
+- **极简小窗**：无边框可拖拽窗口，默认 `400×600`（最小 `300×400`），四周 6px 边缘自由缩放；按 `PerMonitorV2` 感知 DPI，工具栏高度、按钮列宽、滚动条遮罩与边缘命中区随 DPI 缩放。
 - **置顶与透明度**：默认置顶，窗口透明度支持 `30%–100%` 滑块细调、托盘预设档位（100% / 80% / 60% / 40%）及快捷键循环切换。
-- **沉浸阅读**：工具栏默认 1.2 秒自动隐藏（鼠标移至顶部边缘自动唤出）；禁用页面滚动条并动态采样页面背景色自适应遮罩右侧边缘，深色模式下无白边割裂感。
+- **沉浸阅读**：工具栏以浮层覆盖在页面顶部，显隐不会改变页面尺寸或触发重排；默认 1.2 秒自动隐藏（鼠标移至顶部边缘自动唤出）；禁用页面滚动条并动态采样页面背景色自适应遮罩右侧边缘，深色模式下无白边割裂感。
 - **深浅色主题**：原生工具栏与 DWM 窗口边框支持深/浅色一键切换。
-- **全局快捷键（老板键）**：支持随时呼出/隐藏、一键藏入托盘、置顶/透明度/主题切换；快捷键被占用时自动通过托盘气泡提示。
+- **全局快捷键（老板键）**：支持随时呼出/隐藏、一键藏入托盘、置顶/透明度/主题切换；快捷键被占用时通过托盘气泡提示，可在托盘菜单一键停用全部全局热键。
 - **单实例与托盘常驻**：关闭按钮默认最小化到系统托盘；重复启动自动唤醒已有窗口；托盘菜单支持返回微信读书首页及常用设置。
 - **状态持久化**：自动保存窗口位置（启动时校验多屏工作区，防止窗口跑出屏幕）、尺寸、透明度、置顶、主题与工具栏设置；支持异常 JSON 自动回退恢复。
-- **安全导航边界**：WebView2 内部仅允许访问 `https://qq.com` 及 `https://*.qq.com`，其余外部链接自动转交系统默认浏览器打开；禁用 DevTools 且不向网页暴露任何宿主 .NET 对象。
+- **安全导航边界**：WebView2 主框架仅允许访问 `qq.com`、`weread.qq.com`（含子域）、`weixin.qq.com`（含子域）的 http/https 页面，其余外部链接自动转交系统默认浏览器打开；禁用 DevTools 且不向网页暴露任何宿主 .NET 对象。
+- **异常兜底**：界面线程与未处理异常会弹出提示并写入 `%LOCALAPPDATA%\WeReadStealth\error.log`；设置写入失败会通过托盘气泡提示。
 
 ### 为什么体积很小
 
@@ -29,7 +30,7 @@
 | 方案 | 典型产物大小 | 说明 |
 | --- | --- | --- |
 | 常见 Electron 封装 | ~70 MB+（实测对比约 72.86 MB） | 自带完整 Chromium + Node.js |
-| **WeReadTiny（WebView2）** | 目录约 0.92 MB / ZIP 约 0.27 MB | 仅含主程序、WebView2 加载器与图标 |
+| **WeReadTiny（WebView2）** | 目录约 1 MB / ZIP 约 0.3 MB | 仅含主程序、WebView2 加载器与图标 |
 
 ---
 
@@ -48,6 +49,8 @@
 3. 双击 `WeReadStealth.exe` 即可启动。
 
 > 注：界面标题与项目展示名为 `WeReadTiny`，底层可执行文件与本地数据目录沿用内部名称 `WeReadStealth`。
+>
+> 本程序以未签名 exe 分发，若系统开启了 Windows 11「智能应用控制」，首次运行可能被拦截；可在「Windows 安全中心 → 应用和浏览器控制 → 智能应用控制」中放行或关闭。
 
 ### 快捷键
 
@@ -59,7 +62,8 @@
 | `Ctrl + Shift + O` | 循环切换透明度（`100% → 80% → 60%`） |
 | `Ctrl + Shift + M` | 切换浅色 / 深色主题 |
 
-- 托盘图标**双击**可立即恢复并置前窗口；**右键**可切换置顶、自动隐藏工具栏、透明度档位、主题、返回微信读书首页或彻底退出。
+- 托盘图标**双击**可立即恢复并置前窗口；**右键**可切换置顶、自动隐藏工具栏、启用/停用全局快捷键、透明度档位、主题、返回微信读书首页或彻底退出。
+- 关闭按钮 `×` 与 `−` 都是隐藏到系统托盘；彻底退出请使用托盘菜单。
 
 ---
 
@@ -68,13 +72,13 @@
 需要 Windows 环境与 [.NET 8 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)（`global.json` 锁定 `8.0.400`，自动向前兼容同主版本特性版）。
 
 ```powershell
-# 1. 按锁文件还原依赖
-dotnet restore WeReadStealth.sln --locked-mode
+# 1. 还原依赖（仓库已提交 packages.lock.json，升级依赖时加 --force-evaluate 重新生成）
+dotnet restore WeReadStealth.sln
 
 # 2. Release 构建
 dotnet build WeReadStealth.sln -c Release --no-restore
 
-# 3. 运行内置测试套件（9 项单元测试）
+# 3. 运行内置测试套件（15 项测试，包含布局与自动隐藏回归）
 dotnet run --project tests/WeReadStealth.Tests/WeReadStealth.Tests.csproj -c Release --no-build
 
 # 4. 打包便携发布版（生成 publish/ 与 publish/WeReadStealth.zip）
@@ -82,7 +86,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
 ```
 
 也提供两个快捷脚本：
-- `build.bat`：一键调用 `build.ps1` 完成构建与打包（支持 `-SkipTests` 传给 `build.ps1`）。
+- `build.bat`：一键调用 `build.ps1` 完成构建与打包（参数会透传，如 `build.bat -SkipTests`）。
 - `start.bat`：优先启动 `publish\WeReadStealth.exe`，未打包时自动通过 `dotnet run` 启动。
 
 ---
@@ -91,8 +95,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
 
 所有本地数据均保存在当前用户的 `%LOCALAPPDATA%\WeReadStealth\` 目录下：
 
-- `settings.json`：窗口几何信息、透明度、置顶、主题与工具栏自动隐藏配置（采用 `.tmp` 原子替换写入）。
+- `settings.json`：窗口几何信息、透明度、置顶、主题、工具栏自动隐藏与全局快捷键开关配置（采用 `.tmp` 原子替换写入）。
 - `WebView2/`：WebView2 浏览器数据目录（登录态 Cookie 与页面缓存）。
+- `error.log`：未处理异常与导航/保存错误日志（仅本地，不存在也不影响运行）。
 
 本项目不包含任何遥测、统计上报、自动更新请求或额外网络访问，也不采集或中转账号凭据。卸载时直接删除解压目录和 `%LOCALAPPDATA%\WeReadStealth\` 即可。
 
@@ -104,8 +109,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
 WeReadTiny/
 ├── WeReadStealth.sln
 ├── build.ps1 / build.bat / start.bat   # 构建、打包与启动脚本
+├── .editorconfig                       # C# 与文档基础格式约定
 ├── src/WeReadStealth/                  # WinForms + WebView2 主程序 (.NET 4.8, x64)
-├── tests/WeReadStealth.Tests/          # 配置、策略、桥接与窗口样式测试
+├── tests/WeReadStealth.Tests/          # 配置、策略、界面布局与回归测试
 ├── docs/ARCHITECTURE.md                # 架构设计与模块说明
 ├── CHANGELOG.md                        # 版本变更记录
 ├── CONTRIBUTING.md                     # 贡献指南

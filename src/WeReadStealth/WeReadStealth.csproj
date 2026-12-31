@@ -10,29 +10,36 @@
     <Prefer32Bit>false</Prefer32Bit>
     <RootNamespace>WeReadStealth</RootNamespace>
     <AssemblyName>WeReadStealth</AssemblyName>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <Authors>zjkstudy</Authors>
+    <Company>zjkstudy</Company>
     <Description>A compact Windows client for WeRead powered by the system WebView2 runtime.</Description>
     <Copyright>Copyright © 2026 zjkstudy</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryType>git</RepositoryType>
-    <ApplicationIcon Condition="Exists('Assets\icon.ico')">Assets\icon.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="AppLog.cs" />
     <Compile Include="AppSettings.cs" />
     <Compile Include="HotkeyManager.cs" />
     <Compile Include="MainForm.cs" />
     <Compile Include="NativeMethods.cs" />
+    <Compile Include="NavigationPolicy.cs" />
+    <Compile Include="OpacityPolicy.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="SettingsStore.cs" />
     <Compile Include="ToolbarVisibilityPolicy.cs" />
+    <Compile Include="TrayIconController.cs" />
     <Compile Include="UiTheme.cs" />
     <Compile Include="WebViewEnvironment.cs" />
+    <Compile Include="WebViewHost.cs" />
     <Compile Include="WebViewPageBridge.cs" />
+    <Compile Include="WindowResizePolicy.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
 
@@ -42,7 +49,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Assets\icon.png">
+    <Content Include="Assets\icon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
