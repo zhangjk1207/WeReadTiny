@@ -5,11 +5,11 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{A5255AFD-1317-4A64-A5A0-D29CCE90F419}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WeReadStealth", "src\WeReadStealth\WeReadStealth.csproj", "{C3C6AF35-1D71-4E5E-9498-762CFD776CA3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WeReadTiny", "src\WeReadTiny\WeReadTiny.csproj", "{C3C6AF35-1D71-4E5E-9498-762CFD776CA3}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{C433B69C-C12B-4484-B920-F55EBFF945D3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WeReadStealth.Tests", "tests\WeReadStealth.Tests\WeReadStealth.Tests.csproj", "{2D1078E1-2984-4B07-A4F2-6A240A45D586}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WeReadTiny.Tests", "tests\WeReadTiny.Tests\WeReadTiny.Tests.csproj", "{2D1078E1-2984-4B07-A4F2-6A240A45D586}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

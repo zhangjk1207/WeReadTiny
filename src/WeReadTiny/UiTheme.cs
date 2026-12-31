@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal sealed class UiTheme
     {

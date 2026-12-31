@@ -3,7 +3,7 @@ using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     public sealed class SettingsStore
     {
@@ -11,10 +11,7 @@ namespace WeReadStealth
 
         public SettingsStore(string settingsPath = null)
         {
-            _settingsPath = settingsPath ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "WeReadStealth",
-                "settings.json");
+            _settingsPath = settingsPath ?? AppPaths.SettingsPath;
         }
 
         public AppSettings Load()

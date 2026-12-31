@@ -5,11 +5,11 @@ $projectRoot = [IO.Path]::GetFullPath($PSScriptRoot)
 $buildRoot = Join-Path $projectRoot '.build'
 $stagingDirectory = Join-Path $buildRoot 'publish-staging'
 $publishDirectory = Join-Path $projectRoot 'publish'
-$zipStagingPath = Join-Path $buildRoot 'WeReadStealth.zip'
-$zipOutputPath = Join-Path $publishDirectory 'WeReadStealth.zip'
-$solutionPath = Join-Path $projectRoot 'WeReadStealth.sln'
-$applicationProject = Join-Path $projectRoot 'src\WeReadStealth\WeReadStealth.csproj'
-$iconPath = Join-Path $projectRoot 'src\WeReadStealth\Assets\icon.ico'
+$zipStagingPath = Join-Path $buildRoot 'WeReadTiny.zip'
+$zipOutputPath = Join-Path $publishDirectory 'WeReadTiny.zip'
+$solutionPath = Join-Path $projectRoot 'WeReadTiny.sln'
+$applicationProject = Join-Path $projectRoot 'src\WeReadTiny\WeReadTiny.csproj'
+$iconPath = Join-Path $projectRoot 'src\WeReadTiny\Assets\icon.ico'
 
 function Assert-SafeBuildPath {
     param([Parameter(Mandatory = $true)][string]$Path)
@@ -42,21 +42,21 @@ if ($LASTEXITCODE -ne 0) { throw 'Package restore failed.' }
 
 if (-not $SkipTests) {
     Write-Host '[2/4] Running tests...'
-    dotnet run --project (Join-Path $projectRoot 'tests\WeReadStealth.Tests\WeReadStealth.Tests.csproj') -c Release --no-restore
+    dotnet run --project (Join-Path $projectRoot 'tests\WeReadTiny.Tests\WeReadTiny.Tests.csproj') -c Release --no-restore
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 }
 else {
     Write-Host '[2/4] Tests skipped by request.'
 }
 
-$publishedExecutable = Join-Path $publishDirectory 'WeReadStealth.exe'
+$publishedExecutable = Join-Path $publishDirectory 'WeReadTiny.exe'
 if (Test-Path -LiteralPath $publishedExecutable) {
     $publishedExecutablePath = [IO.Path]::GetFullPath($publishedExecutable)
-    $runningInstance = Get-Process -Name 'WeReadStealth' -ErrorAction SilentlyContinue |
+    $runningInstance = Get-Process -Name 'WeReadTiny' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and [IO.Path]::GetFullPath($_.Path) -eq $publishedExecutablePath } |
         Select-Object -First 1
     if ($runningInstance) {
-        throw "WeReadStealth is running from the publish directory (PID $($runningInstance.Id)). Exit it from the tray and rebuild."
+        throw "WeReadTiny is running from the publish directory (PID $($runningInstance.Id)). Exit it from the tray and rebuild."
     }
 }
 
@@ -69,8 +69,8 @@ dotnet publish $applicationProject -c Release -r win-x64 --self-contained false 
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 
 $requiredFiles = @(
-    'WeReadStealth.exe',
-    'WeReadStealth.exe.config',
+    'WeReadTiny.exe',
+    'WeReadTiny.exe.config',
     'Microsoft.Web.WebView2.Core.dll',
     'Microsoft.Web.WebView2.WinForms.dll'
 )
@@ -104,7 +104,7 @@ Copy-Item -LiteralPath $zipStagingPath -Destination $zipOutputPath
 
 $publishedFiles = Get-ChildItem -LiteralPath $publishDirectory -File -Recurse
 $folderBytes = ($publishedFiles | Where-Object { $_.FullName -ne $zipOutputPath } | Measure-Object Length -Sum).Sum
-$exeBytes = (Get-Item (Join-Path $publishDirectory 'WeReadStealth.exe')).Length
+$exeBytes = (Get-Item (Join-Path $publishDirectory 'WeReadTiny.exe')).Length
 $zipBytes = (Get-Item $zipOutputPath).Length
 
 Write-Host ''

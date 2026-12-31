@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal static class NativeMethods
     {

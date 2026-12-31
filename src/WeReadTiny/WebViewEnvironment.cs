@@ -1,6 +1,6 @@
 using Microsoft.Web.WebView2.Core;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal static class WebViewEnvironment
     {

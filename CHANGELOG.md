@@ -15,12 +15,13 @@
 - 单实例唤醒线程在窗口销毁竞态下不再抛出未处理异常导致退出时崩溃。
 - 修复 `build.bat` 不能把 `-SkipTests` 等参数传给 `build.ps1` 的问题。
 - 图标从 `icon.png` 生成的链路与运行时加载链路合并为单一 `icon.ico`；构建过程不再改写已提交的源文件。
+- 统一命名：解决方案、项目目录、命名空间、可执行文件（`WeReadTiny.exe`）、发布包（`WeReadTiny.zip`）、互斥体与数据目录全部改为 `WeReadTiny`；首次启动自动迁移旧版 `%LOCALAPPDATA%\WeReadStealth` 下的设置与 WebView2 数据。
 
 ### 新增
 
 - 托盘菜单新增“启用全局快捷键”开关，可随时停用全部全局热键。
-- 主窗口未处理异常提示与本地错误日志 `%LOCALAPPDATA%\WeReadStealth\error.log`。
-- 新增界面布局、自动隐藏、导航白名单、窗口缩放命中、透明度循环等回归测试（共 15 项）。
+- 主窗口未处理异常提示与本地错误日志 `%LOCALAPPDATA%\WeReadTiny\error.log`。
+- 新增界面布局、自动隐藏、导航白名单、窗口缩放命中、透明度循环、旧数据迁移等回归测试（共 16 项）。
 
 ### 变更
 

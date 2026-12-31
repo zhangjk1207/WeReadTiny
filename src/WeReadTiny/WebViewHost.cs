@@ -1,12 +1,11 @@
 using System;
 using System.Drawing;
-using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal sealed class WebViewHost : IDisposable
     {
@@ -43,13 +42,9 @@ namespace WeReadStealth
             {
                 if (!_initialized)
                 {
-                    string userDataFolder = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "WeReadStealth",
-                        "WebView2");
                     CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(
                         null,
-                        userDataFolder,
+                        AppPaths.WebView2UserDataFolder,
                         WebViewEnvironment.CreateOptions());
                     await _webView.EnsureCoreWebView2Async(environment);
                     _initialized = true;

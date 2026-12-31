@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        请勿上传 Cookie、登录二维码、个人书架截图或 `%LOCALAPPDATA%\WeReadStealth` 中的文件。
+        请勿上传 Cookie、登录二维码、个人书架截图或 `%LOCALAPPDATA%\WeReadTiny` 中的文件。
 
   - type: input
     id: version

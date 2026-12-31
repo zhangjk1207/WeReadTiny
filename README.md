@@ -21,7 +21,7 @@
 - **单实例与托盘常驻**：关闭按钮默认最小化到系统托盘；重复启动自动唤醒已有窗口；托盘菜单支持返回微信读书首页及常用设置。
 - **状态持久化**：自动保存窗口位置（启动时校验多屏工作区，防止窗口跑出屏幕）、尺寸、透明度、置顶、主题与工具栏设置；支持异常 JSON 自动回退恢复。
 - **安全导航边界**：WebView2 主框架仅允许访问 `qq.com`、`weread.qq.com`（含子域）、`weixin.qq.com`（含子域）的 http/https 页面，其余外部链接自动转交系统默认浏览器打开；禁用 DevTools 且不向网页暴露任何宿主 .NET 对象。
-- **异常兜底**：界面线程与未处理异常会弹出提示并写入 `%LOCALAPPDATA%\WeReadStealth\error.log`；设置写入失败会通过托盘气泡提示。
+- **异常兜底**：界面线程与未处理异常会弹出提示并写入 `%LOCALAPPDATA%\WeReadTiny\error.log`；设置写入失败会通过托盘气泡提示。
 
 ### 为什么体积很小
 
@@ -44,11 +44,11 @@
 
 ### 下载运行
 
-1. 前往 [GitHub Releases](https://github.com/zhangjk1207/WeReadTiny/releases) 下载最新便携包 `WeReadStealth.zip`。
-2. **完整解压**压缩包内所有文件（保留 `WeReadStealth.exe`、`.config`、WebView2 DLL 与 `Assets/` 目录）。
-3. 双击 `WeReadStealth.exe` 即可启动。
+1. 前往 [GitHub Releases](https://github.com/zhangjk1207/WeReadTiny/releases) 下载最新便携包 `WeReadTiny.zip`。
+2. **完整解压**压缩包内所有文件（保留 `WeReadTiny.exe`、`.config`、WebView2 DLL 与 `Assets/` 目录）。
+3. 双击 `WeReadTiny.exe` 即可启动。
 
-> 注：界面标题与项目展示名为 `WeReadTiny`，底层可执行文件与本地数据目录沿用内部名称 `WeReadStealth`。
+> 注：仓库、界面标题、可执行文件、命名空间与本地数据目录统一使用 `WeReadTiny`。从旧版 `WeReadStealth` 升级时会自动迁移 `settings.json` 与 WebView2 登录数据。
 >
 > 本程序以未签名 exe 分发，若系统开启了 Windows 11「智能应用控制」，首次运行可能被拦截；可在「Windows 安全中心 → 应用和浏览器控制 → 智能应用控制」中放行或关闭。
 
@@ -73,33 +73,34 @@
 
 ```powershell
 # 1. 还原依赖（仓库已提交 packages.lock.json，升级依赖时加 --force-evaluate 重新生成）
-dotnet restore WeReadStealth.sln
+dotnet restore WeReadTiny.sln
 
 # 2. Release 构建
-dotnet build WeReadStealth.sln -c Release --no-restore
+dotnet build WeReadTiny.sln -c Release --no-restore
 
-# 3. 运行内置测试套件（15 项测试，包含布局与自动隐藏回归）
-dotnet run --project tests/WeReadStealth.Tests/WeReadStealth.Tests.csproj -c Release --no-build
+# 3. 运行内置测试套件（16 项测试，包含布局、自动隐藏与旧数据迁移回归）
+dotnet run --project tests/WeReadTiny.Tests/WeReadTiny.Tests.csproj -c Release --no-build
 
-# 4. 打包便携发布版（生成 publish/ 与 publish/WeReadStealth.zip）
+# 4. 打包便携发布版（生成 publish/ 与 publish/WeReadTiny.zip）
 powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
 ```
 
 也提供两个快捷脚本：
 - `build.bat`：一键调用 `build.ps1` 完成构建与打包（参数会透传，如 `build.bat -SkipTests`）。
-- `start.bat`：优先启动 `publish\WeReadStealth.exe`，未打包时自动通过 `dotnet run` 启动。
+- `start.bat`：优先启动 `publish\WeReadTiny.exe`，未打包时自动通过 `dotnet run` 启动。
 
 ---
 
 ## 数据与隐私
 
-所有本地数据均保存在当前用户的 `%LOCALAPPDATA%\WeReadStealth\` 目录下：
+所有本地数据均保存在当前用户的 `%LOCALAPPDATA%\WeReadTiny\` 目录下：
 
 - `settings.json`：窗口几何信息、透明度、置顶、主题、工具栏自动隐藏与全局快捷键开关配置（采用 `.tmp` 原子替换写入）。
+- 首次启动若检测到旧版 `%LOCALAPPDATA%\WeReadStealth\`，会自动迁移其中的 `settings.json` 与 `WebView2/` 数据。
 - `WebView2/`：WebView2 浏览器数据目录（登录态 Cookie 与页面缓存）。
 - `error.log`：未处理异常与导航/保存错误日志（仅本地，不存在也不影响运行）。
 
-本项目不包含任何遥测、统计上报、自动更新请求或额外网络访问，也不采集或中转账号凭据。卸载时直接删除解压目录和 `%LOCALAPPDATA%\WeReadStealth\` 即可。
+本项目不包含任何遥测、统计上报、自动更新请求或额外网络访问，也不采集或中转账号凭据。卸载时直接删除解压目录和 `%LOCALAPPDATA%\WeReadTiny\` 即可（旧版遗留的 `%LOCALAPPDATA%\WeReadStealth\` 也可一并删除）。
 
 ---
 
@@ -107,11 +108,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
 
 ```text
 WeReadTiny/
-├── WeReadStealth.sln
+├── WeReadTiny.sln
 ├── build.ps1 / build.bat / start.bat   # 构建、打包与启动脚本
 ├── .editorconfig                       # C# 与文档基础格式约定
-├── src/WeReadStealth/                  # WinForms + WebView2 主程序 (.NET 4.8, x64)
-├── tests/WeReadStealth.Tests/          # 配置、策略、界面布局与回归测试
+├── src/WeReadTiny/                  # WinForms + WebView2 主程序 (.NET 4.8, x64)
+├── tests/WeReadTiny.Tests/          # 配置、策略、界面布局与回归测试
 ├── docs/ARCHITECTURE.md                # 架构设计与模块说明
 ├── CHANGELOG.md                        # 版本变更记录
 ├── CONTRIBUTING.md                     # 贡献指南

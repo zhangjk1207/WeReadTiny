@@ -2,14 +2,14 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
-using WeReadStealth;
+using WeReadTiny;
 
 internal static class Program
 {
     [STAThread]
     private static int Main()
     {
-        string testDirectory = Path.Combine(Path.GetTempPath(), "WeReadStealth.Tests", Guid.NewGuid().ToString("N"));
+        string testDirectory = Path.Combine(Path.GetTempPath(), "WeReadTiny.Tests", Guid.NewGuid().ToString("N"));
 
         try
         {
@@ -20,6 +20,7 @@ internal static class Program
             TestOverwrite(testDirectory);
             TestRoundTrip(testDirectory);
             TestCorruptFileRecovery(testDirectory);
+            TestLegacyDataMigration(testDirectory);
             TestToolbarVisibilityPolicy();
             TestWebViewEnvironment();
             TestWebViewPageBridge();
@@ -177,6 +178,31 @@ internal static class Program
 
         AssertEqual(400, settings.Width, "corrupt file default width");
         AssertEqual(1.0, settings.Opacity, "corrupt file default opacity");
+    }
+
+    private static void TestLegacyDataMigration(string testDirectory)
+    {
+        string missingLegacy = Path.Combine(testDirectory, "legacy-missing");
+        string missingCurrent = Path.Combine(testDirectory, "current-missing");
+        AssertEqual(false, LegacyDataMigration.Migrate(missingLegacy, missingCurrent), "no legacy data to migrate");
+
+        string legacyRoot = Path.Combine(testDirectory, "legacy");
+        string currentRoot = Path.Combine(testDirectory, "current");
+        Directory.CreateDirectory(Path.Combine(legacyRoot, "WebView2", "EBWebView"));
+        File.WriteAllText(Path.Combine(legacyRoot, "settings.json"), "{}");
+        File.WriteAllText(Path.Combine(legacyRoot, "WebView2", "EBWebView", "Cookies"), "cookie-data");
+
+        AssertEqual(true, LegacyDataMigration.Migrate(legacyRoot, currentRoot), "legacy data migrated");
+        AssertEqual(true, File.Exists(Path.Combine(currentRoot, "settings.json")), "settings migrated");
+        AssertEqual(true, File.Exists(Path.Combine(currentRoot, "WebView2", "EBWebView", "Cookies")), "webview data migrated");
+        AssertEqual(false, Directory.Exists(legacyRoot), "legacy directory cleaned up");
+        AssertEqual(false, LegacyDataMigration.Migrate(legacyRoot, currentRoot), "migration idempotent");
+
+        string secondLegacy = Path.Combine(testDirectory, "legacy-second");
+        Directory.CreateDirectory(secondLegacy);
+        File.WriteAllText(Path.Combine(secondLegacy, "settings.json"), "legacy");
+        AssertEqual(false, LegacyDataMigration.Migrate(secondLegacy, currentRoot), "existing settings are not overwritten");
+        AssertEqual("{}", File.ReadAllText(Path.Combine(currentRoot, "settings.json")), "existing settings kept");
     }
 
     private static void TestToolbarVisibilityPolicy()

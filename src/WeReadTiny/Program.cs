@@ -2,12 +2,12 @@ using System;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal static class Program
     {
-        private const string MutexName = "Local\\WeReadStealth.Application.30f6a6bd";
-        private const string ActivationEventName = "Local\\WeReadStealth.Activate.30f6a6bd";
+        private const string MutexName = "Local\\WeReadTiny.Application.30f6a6bd";
+        private const string ActivationEventName = "Local\\WeReadTiny.Activate.30f6a6bd";
 
         [STAThread]
         private static void Main()
@@ -29,6 +29,7 @@ namespace WeReadStealth
 
                 try
                 {
+                    LegacyDataMigration.MigrateIfNeeded();
                     using (EventWaitHandle activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName))
                     using (MainForm mainForm = new MainForm(new SettingsStore()))
                     using (ActivationListener listener = new ActivationListener(activationEvent, mainForm))
@@ -68,7 +69,7 @@ namespace WeReadStealth
 
             AppLog.Write(exception);
             MessageBox.Show(
-                "发生未处理的错误，程序会继续运行。\r\n\r\n" + exception.Message + "\r\n\r\n详细信息已写入 %LOCALAPPDATA%\\WeReadStealth\\error.log。",
+                "发生未处理的错误，程序会继续运行。\r\n\r\n" + exception.Message + "\r\n\r\n详细信息已写入 %LOCALAPPDATA%\\WeReadTiny\\error.log。",
                 "WeReadTiny",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);

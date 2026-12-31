@@ -2,7 +2,7 @@ using System;
 using System.Drawing;
 using System.Globalization;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal static class WebViewPageBridge
     {

@@ -37,13 +37,13 @@ jobs:
           cache-dependency-path: '**/packages.lock.json'
 
       - name: Restore dependencies
-        run: dotnet restore WeReadStealth.sln
+        run: dotnet restore WeReadTiny.sln
 
       - name: Build
-        run: dotnet build WeReadStealth.sln -c Release --no-restore
+        run: dotnet build WeReadTiny.sln -c Release --no-restore
 
       - name: Run tests
-        run: dotnet run --project tests/WeReadStealth.Tests/WeReadStealth.Tests.csproj -c Release --no-build
+        run: dotnet run --project tests/WeReadTiny.Tests/WeReadTiny.Tests.csproj -c Release --no-build
 
       - name: Build portable package
         shell: powershell
@@ -52,8 +52,8 @@ jobs:
       - name: Upload portable package
         uses: actions/upload-artifact@v7
         with:
-          name: WeReadStealth-win-x64
-          path: publish/WeReadStealth.zip
+          name: WeReadTiny-win-x64
+          path: publish/WeReadTiny.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -64,4 +64,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.ref_name }}"
-          gh release create $tag publish/WeReadStealth.zip --title $tag --generate-notes
+          gh release create $tag publish/WeReadTiny.zip --title $tag --generate-notes

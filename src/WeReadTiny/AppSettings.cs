@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.Serialization;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     [DataContract]
     public sealed class AppSettings

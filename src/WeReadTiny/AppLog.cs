@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal static class AppLog
     {
@@ -25,14 +25,12 @@ namespace WeReadStealth
 
             try
             {
-                string directory = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "WeReadStealth");
-                Directory.CreateDirectory(directory);
+                string path = AppPaths.LogPath;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + message + Environment.NewLine;
                 lock (SyncRoot)
                 {
-                    File.AppendAllText(Path.Combine(directory, "error.log"), line, Encoding.UTF8);
+                    File.AppendAllText(path, line, Encoding.UTF8);
                 }
             }
             catch (Exception)

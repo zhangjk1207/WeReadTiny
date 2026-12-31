@@ -2,8 +2,8 @@
 chcp 65001 >nul
 setlocal
 
-if exist "%~dp0publish\WeReadStealth.exe" (
-    start "" "%~dp0publish\WeReadStealth.exe"
+if exist "%~dp0publish\WeReadTiny.exe" (
+    start "" "%~dp0publish\WeReadTiny.exe"
     exit /b 0
 )
 
@@ -15,4 +15,4 @@ if errorlevel 1 (
     exit /b 1
 )
 
-dotnet run --project "%~dp0src\WeReadStealth\WeReadStealth.csproj" -c Release
+dotnet run --project "%~dp0src\WeReadTiny\WeReadTiny.csproj" -c Release

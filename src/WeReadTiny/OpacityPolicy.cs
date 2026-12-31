@@ -1,4 +1,4 @@
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal static class OpacityPolicy
     {

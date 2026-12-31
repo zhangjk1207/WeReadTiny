@@ -23,7 +23,9 @@ WeReadTiny 是一个 Windows 专用的轻量网页容器。它只负责窗口体
 | `ToolbarVisibilityPolicy.cs` | 顶边唤出、停留与延迟隐藏规则 |
 | `WebViewEnvironment.cs` | WebView2 浏览器参数 |
 | `WebViewPageBridge.cs` | 严格校验页面背景色消息，驱动滚动条遮罩配色 |
-| `AppLog.cs` | 本地错误日志（`%LOCALAPPDATA%\WeReadStealth\error.log`） |
+| `AppPaths.cs` | 统一的本地数据目录与文件路径定义 |
+| `LegacyDataMigration.cs` | 首次启动时迁移旧版 `WeReadStealth` 数据目录 |
+| `AppLog.cs` | 本地错误日志（`error.log`） |
 
 ## 窗口布局
 
@@ -41,7 +43,7 @@ WeReadTiny 是一个 Windows 专用的轻量网页容器。它只负责窗口体
       MainForm --------------> SettingsStore
           |                         |
           |                         v
-          |              %LOCALAPPDATA%/WeReadStealth/settings.json
+          |              %LOCALAPPDATA%/WeReadTiny/settings.json
           v
      WebViewHost ------------> https://*.weread.qq.com
           |                         |
@@ -49,10 +51,10 @@ WeReadTiny 是一个 Windows 专用的轻量网页容器。它只负责窗口体
     WebView2 页面             https://*.qq.com
           |
           v
-%LOCALAPPDATA%/WeReadStealth/WebView2
+%LOCALAPPDATA%/WeReadTiny/WebView2
 ```
 
-主框架导航只允许 `qq.com`、`weread.qq.com`（含子域）、`weixin.qq.com`（含子域）的 http/https 地址，其余地址在系统浏览器中打开。应用没有向网页注入宿主对象。WebView2 登录态由系统运行时保存在本地用户目录，源码和发布包均不包含用户数据。未处理异常与加载错误写入 `%LOCALAPPDATA%\WeReadStealth\error.log`。
+主框架导航只允许 `qq.com`、`weread.qq.com`（含子域）、`weixin.qq.com`（含子域）的 http/https 地址，其余地址在系统浏览器中打开。应用没有向网页注入宿主对象。WebView2 登录态由系统运行时保存在本地用户目录，源码和发布包均不包含用户数据。未处理异常与加载错误写入 `%LOCALAPPDATA%\WeReadTiny\error.log`。启动时若检测到旧版 `%LOCALAPPDATA%\WeReadStealth`，会先迁移其中的设置与 WebView2 数据。
 
 ## 发布模型
 

@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal static class NavigationPolicy
     {

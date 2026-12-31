@@ -4,8 +4,8 @@
 
 ## 验证
 
-- [ ] `dotnet restore WeReadStealth.sln`
-- [ ] `dotnet build WeReadStealth.sln -c Release --no-restore`
+- [ ] `dotnet restore WeReadTiny.sln`
+- [ ] `dotnet build WeReadTiny.sln -c Release --no-restore`
 - [ ] 设置层测试通过
 - [ ] 涉及界面时已在 100% 和高 DPI 缩放下检查
 - [ ] 涉及登录、导航、托盘或快捷键时已完成手动验证

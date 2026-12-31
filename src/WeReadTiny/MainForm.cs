@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal sealed class MainForm : Form, ITrayHost
     {

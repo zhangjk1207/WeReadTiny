@@ -1,6 +1,6 @@
 using System;
 
-namespace WeReadStealth
+namespace WeReadTiny
 {
     internal static class ToolbarVisibilityPolicy
     {

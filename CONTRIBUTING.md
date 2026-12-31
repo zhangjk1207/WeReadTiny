@@ -10,9 +10,9 @@
 - [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2)
 
 ```powershell
-dotnet restore WeReadStealth.sln
-dotnet build WeReadStealth.sln -c Release --no-restore
-dotnet run --project tests/WeReadStealth.Tests/WeReadStealth.Tests.csproj -c Release --no-build
+dotnet restore WeReadTiny.sln
+dotnet build WeReadTiny.sln -c Release --no-restore
+dotnet run --project tests/WeReadTiny.Tests/WeReadTiny.Tests.csproj -c Release --no-build
 ```
 
 运行 `build.bat` 或下面的命令可生成完整便携包：
@@ -27,17 +27,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
 - 新增可测试逻辑时同步增加测试。
 - 保持现有 C# 命名和格式风格，避免无关重构。
 - 构建必须保持零警告；CI 将警告视为错误。
-- 不要提交 `%LOCALAPPDATA%\WeReadStealth`、登录信息、Cookie、截图中的个人书架或任何访问凭据。
-- 修改依赖后运行 `dotnet restore WeReadStealth.sln --force-evaluate` 并提交更新后的 `packages.lock.json`。
+- 不要提交 `%LOCALAPPDATA%\WeReadTiny`、登录信息、Cookie、截图中的个人书架或任何访问凭据。
+- 修改依赖后运行 `dotnet restore WeReadTiny.sln --force-evaluate` 并提交更新后的 `packages.lock.json`。
 
 ## Pull Request 检查
 
 提交前请确认：
 
 ```powershell
-dotnet restore WeReadStealth.sln
-dotnet build WeReadStealth.sln -c Release --no-restore
-dotnet run --project tests/WeReadStealth.Tests/WeReadStealth.Tests.csproj -c Release --no-build
+dotnet restore WeReadTiny.sln
+dotnet build WeReadTiny.sln -c Release --no-restore
+dotnet run --project tests/WeReadTiny.Tests/WeReadTiny.Tests.csproj -c Release --no-build
 ```
 
 PR 描述应说明行为变化、验证方式，以及是否影响登录、导航、全局快捷键或本地数据。
